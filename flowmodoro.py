@@ -293,10 +293,35 @@ def today_focus_minutes(
 # ---------------------------------------------------------------------------
 
 
+def _child_process_env() -> dict[str, str] | None:
+    """Entorno para comandos del sistema lanzados desde un binario congelado.
+
+    En Linux/POSIX, el bootloader de PyInstaller antepone el directorio de
+    librerías del bundle a LD_LIBRARY_PATH y guarda el valor original en
+    LD_LIBRARY_PATH_ORIG. Los comandos externos (notify-send, canberra-gtk-play,
+    osascript, afplay...) no deben cargar las librerías empaquetadas de Qt/GLib.
+
+    Devuelve None cuando no se está congelado (se hereda el entorno tal cual).
+    Congelado: restaura LD_LIBRARY_PATH_ORIG si existe y no está vacío; en caso
+    contrario elimina LD_LIBRARY_PATH del entorno del subproceso.
+    """
+    if not getattr(sys, "frozen", False) or sys.platform == "win32":
+        return None
+    env = os.environ.copy()
+    original = env.get("LD_LIBRARY_PATH_ORIG", "")
+    if original:
+        env["LD_LIBRARY_PATH"] = original
+    else:
+        env.pop("LD_LIBRARY_PATH", None)
+    return env
+
+
 def _spawn_silently(args: list[str]) -> bool:
     """Lanza un proceso auxiliar sin bloquear y sin ruido en consola.
 
     start_new_session solo se pasa en POSIX; en Windows Popen no lo admite.
+    En binarios congelados se sanea LD_LIBRARY_PATH para los comandos del
+    sistema (ver _child_process_env).
     """
     kwargs: dict[str, object] = {
         "stdin": subprocess.DEVNULL,
@@ -305,6 +330,9 @@ def _spawn_silently(args: list[str]) -> bool:
     }
     if os.name == "posix":
         kwargs["start_new_session"] = True
+    env = _child_process_env()
+    if env is not None:
+        kwargs["env"] = env
     try:
         subprocess.Popen(args, **kwargs)
         return True

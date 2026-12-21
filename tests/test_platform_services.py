@@ -5,6 +5,7 @@ import struct
 import sys
 import types
 
+import pytest
 from PyQt6.QtGui import QFontDatabase, QIcon
 
 import flowmodoro as fm
@@ -66,6 +67,79 @@ def test_spawn_omits_start_new_session_when_not_posix(monkeypatch):
     assert fm._spawn_silently(["programa", "--flag"]) is True
     assert calls[0][0] == ["programa", "--flag"]
     assert "start_new_session" not in calls[0][1]
+
+
+def test_frozen_spawn_restores_ld_library_path_orig(monkeypatch):
+    calls = []
+
+    def fake_popen(args, **kwargs):
+        calls.append((args, kwargs))
+        return DummyProc()
+
+    monkeypatch.setattr(fm.subprocess, "Popen", fake_popen)
+    monkeypatch.setattr(fm.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(fm.sys, "platform", "linux")
+    monkeypatch.setattr(fm.os, "name", "posix")
+    monkeypatch.setenv("LD_LIBRARY_PATH", "/bundle/_internal")
+    monkeypatch.setenv("LD_LIBRARY_PATH_ORIG", "/opt/original/lib:/usr/local/lib")
+    monkeypatch.setenv("FLOWMODORO_TEST_SENTINEL", "conservar")
+
+    assert fm._spawn_silently(["notify-send", "x"]) is True
+    env = calls[0][1]["env"]
+    assert env["LD_LIBRARY_PATH"] == "/opt/original/lib:/usr/local/lib"
+    assert env["LD_LIBRARY_PATH_ORIG"] == "/opt/original/lib:/usr/local/lib"
+    assert env["FLOWMODORO_TEST_SENTINEL"] == "conservar"
+    # El entorno del proceso padre no se muta.
+    assert fm.os.environ["LD_LIBRARY_PATH"] == "/bundle/_internal"
+
+
+@pytest.mark.parametrize("original", [None, ""])
+def test_frozen_spawn_removes_bundle_ld_library_path_without_original(
+    monkeypatch, original
+):
+    calls = []
+
+    def fake_popen(args, **kwargs):
+        calls.append((args, kwargs))
+        return DummyProc()
+
+    monkeypatch.setattr(fm.subprocess, "Popen", fake_popen)
+    monkeypatch.setattr(fm.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(fm.sys, "platform", "linux")
+    monkeypatch.setattr(fm.os, "name", "posix")
+    monkeypatch.setenv("LD_LIBRARY_PATH", "/bundle/_internal")
+    if original is None:
+        monkeypatch.delenv("LD_LIBRARY_PATH_ORIG", raising=False)
+    else:
+        monkeypatch.setenv("LD_LIBRARY_PATH_ORIG", original)
+    monkeypatch.setenv("FLOWMODORO_TEST_SENTINEL", "conservar")
+
+    assert fm._spawn_silently(["canberra-gtk-play", "-i", "complete"]) is True
+    env = calls[0][1]["env"]
+    assert "LD_LIBRARY_PATH" not in env
+    assert env["FLOWMODORO_TEST_SENTINEL"] == "conservar"
+    # El entorno del proceso padre no se muta.
+    assert fm.os.environ["LD_LIBRARY_PATH"] == "/bundle/_internal"
+
+
+def test_non_frozen_spawn_inherits_environment_unchanged(monkeypatch):
+    calls = []
+
+    def fake_popen(args, **kwargs):
+        calls.append((args, kwargs))
+        return DummyProc()
+
+    monkeypatch.setattr(fm.subprocess, "Popen", fake_popen)
+    monkeypatch.setattr(fm.sys, "frozen", False, raising=False)
+    monkeypatch.setattr(fm.sys, "platform", "linux")
+    monkeypatch.setattr(fm.os, "name", "posix")
+    monkeypatch.setenv("LD_LIBRARY_PATH", "/custom/lib")
+    monkeypatch.setenv("LD_LIBRARY_PATH_ORIG", "/no-se-debe-usar")
+
+    assert fm._child_process_env() is None
+    assert fm._spawn_silently(["herramienta"]) is True
+    assert "env" not in calls[0][1]  # hereda el entorno sin pasarlo explícito
+    assert fm.os.environ["LD_LIBRARY_PATH"] == "/custom/lib"
 
 
 def test_silent_fallback_when_linux_binaries_missing(monkeypatch):
