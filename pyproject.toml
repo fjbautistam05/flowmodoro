@@ -1,0 +1,61 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flowmodoro"
+dynamic = ["version"]
+description = "Flowmodoro minimalista: cronómetro ciego de enfoque y descansos proporcionales."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{ name = "Flowmodoro contributors" }]
+keywords = ["flowmodoro", "pomodoro", "focus", "timer", "pyqt6"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: X11 Applications :: Qt",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Office/Business",
+]
+dependencies = [
+    "PyQt6>=6.6,<7",
+    "windows-toasts==1.4.0; sys_platform == 'win32'",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+    "pyinstaller>=6.10",
+    "pillow>=10",
+    "icnsutil>=1.1",
+]
+
+[project.scripts]
+flowmodoro = "flowmodoro:main"
+
+[tool.setuptools]
+py-modules = ["flowmodoro"]
+
+[tool.setuptools.dynamic]
+version = { attr = "flowmodoro.__version__" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+extend-exclude = ["dist", "build", ".venv", "assets/flowmodoro.iconset"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+ignore = ["E501"]

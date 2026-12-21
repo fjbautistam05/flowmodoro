@@ -1,0 +1,6 @@
+-e .
+pytest>=8
+ruff>=0.6
+pyinstaller>=6.10
+pillow>=10
+icnsutil>=1.1

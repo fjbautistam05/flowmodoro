@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Build
+build/
+dist/
+*.spec.bak
+
+# Datos locales (nunca subir sesiones personales)
+sessions.csv
+sessions.test.csv
+portable
+
+# SO / editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
