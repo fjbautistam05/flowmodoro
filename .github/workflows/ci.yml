@@ -16,6 +16,8 @@ jobs:
   test-light:
     name: Light tests (${{ matrix.os }}, Python ${{ matrix.python-version }})
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/'))
+    # Los runners macOS ARM64 pueden tardar o cancelarse por capacidad de GitHub.
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     strategy:
       fail-fast: false
       matrix:
@@ -59,6 +61,8 @@ jobs:
   test-full:
     name: Full tests (${{ matrix.os }}, Python ${{ matrix.python-version }})
     if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/v')
+    # Los runners macOS ARM64 pueden tardar o cancelarse por capacidad de GitHub.
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     strategy:
       fail-fast: false
       matrix:

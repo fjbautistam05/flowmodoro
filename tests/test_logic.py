@@ -33,4 +33,4 @@ def test_focus_minutes_from_seconds():
 
 
 def test_version_single_source():
-    assert fm.__version__ == "1.0.0"
+    assert fm.__version__ == "1.0.1"

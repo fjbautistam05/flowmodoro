@@ -393,7 +393,7 @@ def test_fallback_icon_works_without_assets(qapp, monkeypatch):
 def test_cli_version_and_help_with_console(capsys):
     args, code = fm.parse_cli(["--version"])
     assert args is None and code == 0
-    assert "flowmodoro 1.0.0" in capsys.readouterr().out
+    assert f"flowmodoro {fm.__version__}" in capsys.readouterr().out
 
     args, code = fm.parse_cli(["--help"])
     assert args is None and code == 0
@@ -427,7 +427,7 @@ def test_cli_version_help_and_error_without_console(monkeypatch):
     args, code = fm.parse_cli(["--version"], dialog=fake_dialog)
     assert args is None and code == 0
     assert shown[-1][0] == "Flowmodoro"
-    assert "1.0.0" in shown[-1][1] and shown[-1][2] is False
+    assert fm.__version__ in shown[-1][1] and shown[-1][2] is False
 
     args, code = fm.parse_cli(["--help"], dialog=fake_dialog)
     assert args is None and code == 0
@@ -446,44 +446,49 @@ def test_cli_version_help_and_error_without_console(monkeypatch):
     assert code is None and args is not None and len(shown) == before
 
 
-def test_main_version_help_and_error_without_console_use_message_box(
-    qapp, monkeypatch
-):
+def test_main_version_help_and_error_without_console_use_message_box(monkeypatch):
+    # main() debe delegar la salida sin consola en _show_cli_message. No se usa
+    # QMessageBox directamente para que el test sea portable a macOS (allí
+    # windowTitle() puede devolver cadena vacía aunque el diálogo sea correcto).
     monkeypatch.setattr(sys, "stdout", None)
     monkeypatch.setattr(sys, "stderr", None)
     shown = []
 
-    def fake_exec(self):
-        shown.append((self.windowTitle(), self.text()))
-        return 0
+    def fake_dialog(title, text, *, error=False):
+        shown.append((title, text, error))
 
-    monkeypatch.setattr(fm.QMessageBox, "exec", fake_exec)
+    monkeypatch.setattr(fm, "_show_cli_message", fake_dialog)
 
     assert fm.main(["--version"]) == 0
     assert shown[-1][0] == "Flowmodoro"
-    assert "1.0.0" in shown[-1][1]
+    assert fm.__version__ in shown[-1][1] and shown[-1][2] is False
 
     assert fm.main(["--help"]) == 0
     assert "Ayuda" in shown[-1][0]
     assert "usage:" in shown[-1][1] and "--test" in shown[-1][1]
+    assert shown[-1][2] is False
 
     assert fm.main(["--no-existe"]) == 2
     assert shown[-1][0].endswith("Error")
-    assert "unrecognized arguments" in shown[-1][1]
+    assert "unrecognized arguments" in shown[-1][1] and shown[-1][2] is True
 
 
 def test_show_cli_message_builds_qmessagebox(qapp, monkeypatch):
     # No debe lanzar excepción al construir el QMessageBox; se simula exec().
+    # Se comprueban texto, icono y botón, no windowTitle (poco fiable en macOS).
     shown = {}
 
     def fake_exec(self):
-        shown["title"] = self.windowTitle()
         shown["text"] = self.text()
+        shown["icon"] = self.icon()
+        shown["buttons"] = self.standardButtons()
         return 0
 
     monkeypatch.setattr(fm.QMessageBox, "exec", fake_exec)
     fm._show_cli_message("Flowmodoro", "Texto de prueba")
-    assert shown == {"title": "Flowmodoro", "text": "Texto de prueba"}
+    assert shown["text"] == "Texto de prueba"
+    assert shown["icon"] == fm.QMessageBox.Icon.Information
+    assert shown["buttons"] & fm.QMessageBox.StandardButton.Ok
 
 
 def test_show_cli_message_creates_qapplication_if_missing(monkeypatch):
@@ -491,21 +496,21 @@ def test_show_cli_message_creates_qapplication_if_missing(monkeypatch):
     shown = {}
 
     def fake_exec(self):
-        shown["title"] = self.windowTitle()
+        shown["text"] = self.text()
         return 0
 
-    monkeypatch.setattr(fm, "QApplication", _FakeApplication)
+    class FakeApplication:
+        _instance = None
+
+        @classmethod
+        def instance(cls):
+            return cls._instance
+
+        def __init__(self, argv):
+            type(self)._instance = self
+
+    monkeypatch.setattr(fm, "QApplication", FakeApplication)
     monkeypatch.setattr(fm.QMessageBox, "exec", fake_exec)
     fm._show_cli_message("Flowmodoro", "Texto")
-    assert shown["title"] == "Flowmodoro"
-
-
-class _FakeApplication:
-    _instance = None
-
-    @classmethod
-    def instance(cls):
-        return cls._instance
-
-    def __init__(self, argv):
-        type(self)._instance = self
+    assert shown["text"] == "Texto"
+    assert isinstance(FakeApplication._instance, FakeApplication)

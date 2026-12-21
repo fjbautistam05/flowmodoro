@@ -1,10 +1,10 @@
 ; Inno Setup installer for Flowmodoro (per-user install, no admin required).
 ; Build from the repository root after PyInstaller:
-;   ISCC.exe /DMyAppVersion=1.0.0 packaging\windows\Flowmodoro.iss
+;   ISCC.exe /DMyAppVersion=1.0.1 packaging\windows\Flowmodoro.iss
 ; No se instala ningún acceso directo de modo prueba.
 
 #ifndef MyAppVersion
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.0.1"
 #endif
 #define MyAppName "Flowmodoro"
 #define MyAppPublisher "Flowmodoro contributors"

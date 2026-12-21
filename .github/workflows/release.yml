@@ -145,49 +145,36 @@ jobs:
             dist/Flowmodoro-Setup-*.exe
             dist/Flowmodoro-*-windows-portable.zip
 
-  build-macos:
-    name: Build macOS app bundle
+  build-linux:
+    name: Build Linux tarball (install.sh + app + assets)
     needs: verify
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: |
-            pyproject.toml
-            requirements-dev.txt
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements-dev.txt
-      - name: Generate .icns with iconutil
-        run: |
-          iconutil -c icns assets/flowmodoro.iconset -o assets/flowmodoro.icns
-      - name: Build with PyInstaller
-        run: pyinstaller --noconfirm --clean packaging/Flowmodoro.spec
-      - name: Package unsigned .app
+      - name: Create Linux tarball
         run: |
           VERSION="${{ needs.verify.outputs.version }}"
-          ARCH="$(uname -m)"
-          cd dist
-          test -d Flowmodoro.app
-          ditto -c -k --sequesterRsrc --keepParent Flowmodoro.app "Flowmodoro-${VERSION}-macos-${ARCH}.zip"
-          shasum -a 256 "Flowmodoro-${VERSION}-macos-${ARCH}.zip" > "SHA256SUMS-macos-${ARCH}.txt"
-          cat "SHA256SUMS-macos-${ARCH}.txt"
-      - name: Upload macOS artifacts
+          STAGE="dist/flowmodoro-${VERSION}-linux"
+          rm -rf "$STAGE"
+          mkdir -p "$STAGE/packaging/linux"
+          cp flowmodoro.py README.md LICENSE "$STAGE/"
+          cp packaging/linux/install.sh "$STAGE/packaging/linux/install.sh"
+          cp -R assets "$STAGE/assets"
+          # El iconset de desarrollo no se necesita para instalar en Linux.
+          rm -rf "$STAGE/assets/flowmodoro.iconset"
+          tar -C dist -czf "dist/flowmodoro-${VERSION}-linux.tar.gz" "flowmodoro-${VERSION}-linux"
+          rm -rf "$STAGE"
+          tar -tzf "dist/flowmodoro-${VERSION}-linux.tar.gz" | sed -n '1,25p'
+      - name: Upload Linux tarball
         uses: actions/upload-artifact@v4
         with:
-          name: macos-release
+          name: linux-release
           if-no-files-found: error
-          path: |
-            dist/Flowmodoro-*-macos-*.zip
-            dist/SHA256SUMS-macos-*.txt
+          path: dist/flowmodoro-*-linux.tar.gz
 
   publish:
-    name: Publish GitHub Release
-    needs: [verify, build-windows, build-macos]
+    name: Publish GitHub Release (Windows + Linux)
+    needs: [verify, build-windows, build-linux]
     runs-on: ubuntu-latest
     steps:
       - name: Download Windows artifacts
@@ -195,15 +182,15 @@ jobs:
         with:
           name: windows-release
           path: release-assets
-      - name: Download macOS artifacts
+      - name: Download Linux artifacts
         uses: actions/download-artifact@v4
         with:
-          name: macos-release
+          name: linux-release
           path: release-assets
       - name: Generate SHA-256 checksums
         run: |
           cd release-assets
-          find . -maxdepth 1 -type f \( -name '*.exe' -o -name '*.zip' \) -printf '%f\n' | sort | while IFS= read -r file; do
+          find . -maxdepth 1 -type f \( -name '*.exe' -o -name '*.zip' -o -name '*.tar.gz' \) -printf '%f\n' | sort | while IFS= read -r file; do
             sha256sum "$file"
           done > SHA256SUMS.txt
           cat SHA256SUMS.txt

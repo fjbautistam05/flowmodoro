@@ -29,7 +29,7 @@ descanso: si cambias a otra ventana, Flowmodoro se queda detrás.
 
 ### Windows 10/11 (x64)
 
-En GitHub Releases descarga y ejecuta `Flowmodoro-Setup-1.0.0.exe`.
+En GitHub Releases descarga y ejecuta `Flowmodoro-Setup-1.0.1.exe`.
 
 - Instalación por usuario en `%LOCALAPPDATA%\Programs\Flowmodoro`, sin
   privilegios de administrador.
@@ -39,7 +39,7 @@ En GitHub Releases descarga y ejecuta `Flowmodoro-Setup-1.0.0.exe`.
   primera vez. Pulsa **Más información → Ejecutar de todas formas** (o compila
   tu propia versión con el spec incluido).
 
-También se publica `Flowmodoro-1.0.0-windows-portable.zip`. Descomprímelo
+También se publica `Flowmodoro-1.0.1-windows-portable.zip`. Descomprímelo
 completo y ejecuta `Flowmodoro.exe`. El ZIP incluye un archivo marcador
 `portable`; en ese modo los datos se guardan junto al ejecutable.
 
@@ -50,14 +50,29 @@ No se deja ningún icono persistente en la bandeja del sistema.
 
 ### Linux / KDE Plasma
 
-Requisitos: Python ≥ 3.11 con PyQt6. En Fedora:
+En GitHub Releases descarga `flowmodoro-1.0.1-linux.tar.gz` y ejecuta:
 
 ```bash
-sudo dnf install python3-pyqt6
+tar -xzf flowmodoro-1.0.1-linux.tar.gz
+cd flowmodoro-1.0.1-linux
 ./packaging/linux/install.sh
 ```
 
-En Debian/Ubuntu el paquete suele ser `python3-pyqt6`; en Arch, `python-pyqt6`.
+También puedes hacerlo desde un clon del repositorio. El instalador comprueba
+las dependencias antes de copiar nada:
+
+| Dependencia | Tipo | Fedora | Debian/Ubuntu |
+|---|---|---|---|
+| Python ≥ 3.11 + PyQt6 | Obligatoria | `sudo dnf install python3-pyqt6` | `sudo apt install python3-pyqt6` |
+| `notify-send` | Opcional (notificaciones) | `sudo dnf install libnotify` | `sudo apt install libnotify-bin` |
+| `canberra-gtk-play` | Opcional (sonido) | `sudo dnf install libcanberra-gtk3` | paquete que proporcione `canberra-gtk-play` |
+| `update-desktop-database`, `kbuildsycoca6` | Opcional (caché) | se omiten si faltan | se omiten si faltan |
+
+Si falta PyQt6, el script se detiene sin modificar nada y muestra las opciones.
+Si solo falta una herramienta opcional, muestra `[AVISO]` con el comando
+recomendado y continúa; la app funciona, pero sin notificación o sin sonido
+según el caso.
+
 El instalador:
 
 - Copia el código y los recursos a `~/.local/lib/flowmodoro/`, separados de los
@@ -65,7 +80,8 @@ El instalador:
 - Instala el lanzador `~/.local/share/applications/flowmodoro.desktop` con
   `Exec` absoluto y los iconos en `~/.local/share/icons/hicolor/`.
 - Refresca `update-desktop-database` y `kbuildsycoca6` si existen.
-- **Nunca toca** `~/.local/share/flowmodoro/sessions.csv`.
+- **Nunca toca** `~/.local/share/flowmodoro/sessions.csv` ni crea el directorio
+  de datos.
 
 Si no hay PyQt6 en el Python del sistema, el script no ejecuta `pip install`
 global (compatible con PEP 668): muestra las opciones o puedes pedirle un
@@ -93,10 +109,13 @@ python3 -m pip install "PyQt6>=6.6,<7"
 python3 flowmodoro.py
 ```
 
-En Releases se publica un ZIP con `Flowmodoro.app` generado en `macos-latest`.
-El workflow detecta la arquitectura del runner (`uname -m`, actualmente ARM64)
-y la incluye en el nombre del archivo (`Flowmodoro-1.0.0-macos-arm64.zip` o
-`...-x86_64.zip`). La app **no está firmada ni notarizada**:
+El workflow opcional `macos.yml` genera `Flowmodoro.app` en `macos-latest` y,
+si la Release ya existe, adjunta el ZIP (`Flowmodoro-1.0.1-macos-arm64.zip` o
+`...-x86_64.zip`, según `uname -m`). Los runners macOS ARM64 de GitHub pueden
+sufrir escasez de capacidad; por eso este workflow es independiente y **nunca
+bloquea** la publicación de Windows/Linux. Si no llega a ejecutarse, el ZIP
+queda como artifact del workflow o puede compilarse desde el código fuente. La
+app **no está firmada ni notarizada**:
 
 - Gatekeeper: clic derecho sobre `Flowmodoro.app` → **Abrir** la primera vez.
 - Las notificaciones usan `osascript` (`display notification`) y el sonido
@@ -104,7 +123,7 @@ y la incluye en el nombre del archivo (`Flowmodoro-1.0.0-macos-arm64.zip` o
   notificación atribuida a **Script Editor**; es una limitación de `osascript`
   en apps sin firma.
 - Un build ARM64 no funciona en Macs Intel. Para Intel hay que ejecutar el
-  workflow en un runner `macos-13` (x86_64) o desde el código fuente.
+  workflow en un runner macOS x86_64 o desde el código fuente.
 
 ## Línea de comandos
 
@@ -116,7 +135,7 @@ flowmodoro [--test] [--version] [--help]
   de 1 segundo equivale a 1 minuto y un descanso de 1 minuto dura 1 segundo.
   Las filas guardadas se marcan con `test=1` en el CSV y **no cuentan** para el
   total diario en modo normal. En la interfaz aparece la insignia `PRUEBA ×60`.
-- `--version`: muestra `flowmodoro 1.0.0`.
+- `--version`: muestra `flowmodoro 1.0.1`.
 - `--help`: muestra la ayuda.
 
 Ejemplos:
@@ -194,7 +213,7 @@ pyinstaller --noconfirm --clean packaging/Flowmodoro.spec
 
 # Windows: PyInstaller + Inno Setup 6
 pyinstaller --noconfirm --clean packaging\Flowmodoro.spec
-"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DMyAppVersion=1.0.0 packaging\windows\Flowmodoro.iss
+"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DMyAppVersion=1.0.1 packaging\windows\Flowmodoro.iss
 ```
 
 - `packaging/Flowmodoro.spec`: modo onedir + windowed, icono, fuentes y assets;
@@ -203,10 +222,13 @@ pyinstaller --noconfirm --clean packaging\Flowmodoro.spec
   desinstalador estándar, acceso directo opcional en Escritorio y ninguno de
   `--test`.
 - `.github/workflows/ci.yml`: matriz ligera en push normal y completa
-  (Ubuntu/Windows/macOS × Python 3.12/3.13) en pull requests y tags `v*`.
+  (Ubuntu/Windows/macOS × Python 3.12/3.13) en pull requests y tags `v*`. Los
+  jobs de macOS son no bloqueantes por la capacidad variable de esos runners.
 - `.github/workflows/release.yml`: valida el tag, ejecuta tests, compila el
-  instalador y ZIP portable de Windows, el `.app` de macOS, genera SHA-256 y
-  crea la Release.
+  instalador y ZIP portable de Windows y el tarball Linux con `install.sh`,
+  genera SHA-256 y crea la Release sin esperar a macOS.
+- `.github/workflows/macos.yml`: workflow opcional e independiente para el
+  `.app` sin firmar; si termina bien, adjunta su ZIP y checksum a la Release.
 
 ## Licencia y créditos
 

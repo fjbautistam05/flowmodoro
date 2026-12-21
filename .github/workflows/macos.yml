@@ -1,0 +1,93 @@
+name: macOS build (optional)
+
+# Workflow independiente y opcional: los runners macOS ARM64 de GitHub pueden
+# sufrir escasez de capacidad. Su resultado nunca bloquea la Release de
+# Windows/Linux; si termina bien, adjunta el ZIP a la Release existente.
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-macos:
+    name: Build unsigned macOS app bundle
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            requirements-dev.txt
+      - name: Resolve version from flowmodoro.py
+        id: version
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os
+          import pathlib
+          import re
+
+          source = pathlib.Path("flowmodoro.py").read_text(encoding="utf-8")
+          version = re.search(r'^__version__\s*=\s*"([^"]+)"', source, re.MULTILINE).group(1)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
+              handle.write(f"version={version}\n")
+          print(f"Versión: {version}")
+          PY
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+      - name: Generate .icns with iconutil
+        run: |
+          iconutil -c icns assets/flowmodoro.iconset -o assets/flowmodoro.icns
+      - name: Build with PyInstaller
+        run: pyinstaller --noconfirm --clean packaging/Flowmodoro.spec
+      - name: Package unsigned .app
+        id: package
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          ARCH="$(uname -m)"
+          ZIP="Flowmodoro-${VERSION}-macos-${ARCH}.zip"
+          SUM="SHA256SUMS-macos-${ARCH}.txt"
+          cd dist
+          test -d Flowmodoro.app
+          ditto -c -k --sequesterRsrc --keepParent Flowmodoro.app "$ZIP"
+          shasum -a 256 "$ZIP" > "$SUM"
+          cat "$SUM"
+          echo "zip=$ZIP" >> "$GITHUB_OUTPUT"
+          echo "sum=$SUM" >> "$GITHUB_OUTPUT"
+      - name: Upload macOS workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-release
+          if-no-files-found: error
+          path: |
+            dist/Flowmodoro-*-macos-*.zip
+            dist/SHA256SUMS-macos-*.txt
+      - name: Attach to existing GitHub Release (if already published)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ github.ref_name }}"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" \
+              "dist/${{ steps.package.outputs.zip }}" \
+              "dist/${{ steps.package.outputs.sum }}" \
+              --repo "$GITHUB_REPOSITORY" \
+              --clobber
+            echo "macOS adjuntado a la Release $TAG."
+          else
+            echo "La Release $TAG aún no existe; descarga el artifact macos-release de este workflow."
+          fi

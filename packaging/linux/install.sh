@@ -117,6 +117,37 @@ EOF
   exit 1
 fi
 
+PREFLIGHT_WARNINGS=0
+print_preflight() {
+  echo "Comprobación de dependencias:"
+  echo "  [OK] python3: $PYTHON_BIN"
+  echo "  [OK] PyQt6"
+  if command -v notify-send >/dev/null 2>&1; then
+    echo "  [OK] notify-send"
+  else
+    echo "  [AVISO] Falta notify-send: no se mostrarán notificaciones."
+    echo "          Fedora: sudo dnf install libnotify"
+    echo "          Debian/Ubuntu: sudo apt install libnotify-bin"
+    PREFLIGHT_WARNINGS=$((PREFLIGHT_WARNINGS + 1))
+  fi
+  if command -v canberra-gtk-play >/dev/null 2>&1; then
+    echo "  [OK] canberra-gtk-play"
+  else
+    echo "  [AVISO] Falta canberra-gtk-play: no sonará el aviso."
+    echo "          Fedora: sudo dnf install libcanberra-gtk3"
+    echo "          Debian/Ubuntu: instala el paquete que proporciona canberra-gtk-play"
+    PREFLIGHT_WARNINGS=$((PREFLIGHT_WARNINGS + 1))
+  fi
+  for cache_tool in update-desktop-database kbuildsycoca6; do
+    if command -v "$cache_tool" >/dev/null 2>&1; then
+      echo "  [OK] $cache_tool"
+    else
+      echo "  [INFO] $cache_tool no está; se omitirá el refresco de caché."
+    fi
+  done
+}
+print_preflight
+
 # Código y recursos, separados del directorio de datos.
 install -m 0755 "$REPO_ROOT/flowmodoro.py" "$CODE_DIR/flowmodoro.py"
 rm -rf "$CODE_DIR/assets"
@@ -165,3 +196,8 @@ echo "  Código:   $CODE_DIR"
 echo "  Python:   $PYTHON_BIN"
 echo "  Lanzador: $DESKTOP_FILE"
 echo "  Datos:    $DATA_DIR/sessions.csv (no modificado por el instalador)"
+if [ "$PREFLIGHT_WARNINGS" -gt 0 ]; then
+  echo "Avisos de dependencias opcionales: $PREFLIGHT_WARNINGS (revisa los mensajes [AVISO])."
+else
+  echo "Dependencias comprobadas: todas disponibles."
+fi
